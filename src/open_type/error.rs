@@ -6,6 +6,7 @@ pub enum OpenTypeError {
     UnexpectedEof,
     InvalidFormat,
     OutOfBounds,
+    InvalidMagicNumber { version: u32 },
 }
 
 impl From<wire::Error> for OpenTypeError {

@@ -1,2 +1,5 @@
 pub mod error;
 pub mod font_source;
+pub mod header;
+pub mod table;
+pub mod types;
