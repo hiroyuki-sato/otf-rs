@@ -1,6 +1,6 @@
 pub type Offset8 = u8;
 pub type Offset16 = u16;
-// pub type Offset24 = u32; // Decode from 3 bytes manually.
+pub type Offset24 = u32; // Decoded from 3 bytes.
 pub type Offset32 = u32;
 
 pub type FWord = i16;

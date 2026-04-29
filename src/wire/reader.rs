@@ -40,6 +40,11 @@ impl<'a> Reader<'a> {
         Ok(u16::from_be_bytes(self.take(2)?.try_into().unwrap()))
     }
 
+    pub fn read_u24_be(&mut self) -> Result<u32, Error> {
+        let bytes = self.take(3)?;
+        Ok(((bytes[0] as u32) << 16) | ((bytes[1] as u32) << 8) | (bytes[2] as u32))
+    }
+
     pub fn read_i16_be(&mut self) -> Result<i16, Error> {
         Ok(i16::from_be_bytes(self.take(2)?.try_into().unwrap()))
     }
@@ -350,5 +355,57 @@ mod tests {
             assert_eq!(reader.position(), 0);
             assert_eq!(reader.remaining(), 2);
         }
+    }
+
+    //-----------------------------------------------------
+    // 24-bit tests
+    //-----------------------------------------------------
+    #[test]
+    fn read_u24_be_reads_correct_value() {
+        let mut reader = Reader::new(&[0x12, 0x34, 0x56]);
+
+        let value = reader.read_u24_be().unwrap();
+
+        assert_eq!(value, 0x123456);
+        assert_eq!(reader.position(), 3);
+        assert_eq!(reader.remaining(), 0);
+    }
+
+    #[test]
+    fn read_u24_be_multiple_reads() {
+        let mut reader = Reader::new(&[0x00, 0x01, 0x02, 0xAA, 0xBB, 0xCC]);
+
+        let a = reader.read_u24_be().unwrap();
+        let b = reader.read_u24_be().unwrap();
+
+        assert_eq!(a, 0x000102);
+        assert_eq!(b, 0xAABBCC);
+        assert_eq!(reader.remaining(), 0);
+    }
+
+    #[test]
+    fn read_u24_be_returns_unexpected_eof() {
+        let mut reader = Reader::new(&[0x12, 0x34]);
+
+        let err = reader.read_u24_be().unwrap_err();
+
+        assert_eq!(
+            err,
+            Error::UnexpectedEof {
+                position: 0,
+                needed: 3,
+                remaining: 2,
+            }
+        );
+    }
+
+    #[test]
+    fn read_u24_be_error_does_not_advance_position() {
+        let mut reader = Reader::new(&[0x12, 0x34]);
+
+        let _ = reader.read_u24_be();
+
+        assert_eq!(reader.position(), 0);
+        assert_eq!(reader.remaining(), 2);
     }
 }
