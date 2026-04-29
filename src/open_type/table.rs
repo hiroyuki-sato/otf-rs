@@ -24,6 +24,35 @@ impl Table {
             length,
         })
     }
+
+    //-----------------------------------------------------
+    // Future idea: wrap Tag in a struct for better ergonomics.
+    //-----------------------------------------------------
+    //
+    // Example:
+    //
+    // #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    // pub struct Tag([u8; 4]);
+    //
+    // impl Tag {
+    //     pub const CMAP: Self = Self(*b"cmap");
+    //     pub const HEAD: Self = Self(*b"head");
+    //     pub const GLYF: Self = Self(*b"glyf");
+    //     pub const LOCA: Self = Self(*b"loca");
+    //
+    //     pub fn as_str(&self) -> Option<&str> {
+    //         std::str::from_utf8(&self.0).ok()
+    //     }
+    // }
+    //
+    // This allows comparisons like:
+    //     if table.tag == Tag::CMAP { ... }
+    //
+    // instead of:
+    //     if table.tag == *b"cmap" { ... }
+    pub fn tag_str(&self) -> Option<&str> {
+        std::str::from_utf8(&self.tag).ok()
+    }
 }
 
 #[cfg(test)]
@@ -101,5 +130,36 @@ mod test {
         let _ = Table::decode(&mut reader);
 
         assert_eq!(reader.position(), 4);
+    }
+
+    //-----------------------------------------------------
+    // Table tag_str tests
+    //-----------------------------------------------------
+    #[test]
+    fn table_tag_str_returns_ascii_str() {
+        let table = Table {
+            tag: *b"cmap",
+            checksum: 0,
+            offset: 0,
+            length: 0,
+        };
+
+        let s = table.tag_str();
+
+        assert_eq!(s, Some("cmap"));
+    }
+
+    #[test]
+    fn table_tag_str_returns_none_for_invalid_utf8() {
+        let table = Table {
+            tag: [0xff, 0xff, 0xff, 0xff],
+            checksum: 0,
+            offset: 0,
+            length: 0,
+        };
+
+        let s = table.tag_str();
+
+        assert_eq!(s, None);
     }
 }
