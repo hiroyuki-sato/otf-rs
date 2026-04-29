@@ -5,6 +5,7 @@ use otf_rs::open_type::cmap::{Cmap, CmapFormat12, read_subtable_format};
 use otf_rs::open_type::error::OpenTypeError;
 use otf_rs::open_type::font_source::FileSource;
 use otf_rs::open_type::font_source::FontSource;
+use otf_rs::open_type::head::Head;
 use otf_rs::open_type::header::Header;
 use otf_rs::wire;
 
@@ -102,6 +103,29 @@ fn main() -> Result<(), OpenTypeError> {
             }
         }
     }
+
+    //--------------------------------------------
+    // head table
+    //--------------------------------------------
+
+    let head_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"head")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut head_buf = vec![0u8; head_table.length as usize];
+    source.read_at(head_table.offset as u64, &mut head_buf)?;
+
+    let mut head_reader = wire::Reader::new(&head_buf);
+    let head = Head::decode(&mut head_reader)?;
+
+    println!("head version: {}", head.units_per_em);
+    println!("head x_min: {}", head.x_min);
+    println!("head y_min: {}", head.y_min);
+    println!("head x_max: {}", head.x_max);
+    println!("head y_max: {}", head.y_max);
+    println!("head index_to_loc_format: {}", head.index_to_loc_format);
 
     Ok(())
 }
