@@ -1,5 +1,6 @@
 use crate::wire;
 
+#[derive(Debug)]
 pub enum OpenTypeError {
     Io(std::io::Error),
     Wire(wire::Error),
