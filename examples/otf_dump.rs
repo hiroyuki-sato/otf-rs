@@ -1,6 +1,7 @@
 use std::env;
 use std::path::Path;
 
+use otf_rs::open_type::cmap::{Cmap, CmapFormat12, read_subtable_format};
 use otf_rs::open_type::error::OpenTypeError;
 use otf_rs::open_type::font_source::FileSource;
 use otf_rs::open_type::font_source::FontSource;
@@ -44,5 +45,63 @@ fn main() -> Result<(), OpenTypeError> {
             table.length
         );
     }
+
+    //--------------------------------------------
+    // search cmap
+    //--------------------------------------------
+
+    let cmap_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"cmap")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut cmap_buf = vec![0u8; cmap_table.length as usize];
+    source.read_at(cmap_table.offset as u64, &mut cmap_buf)?;
+
+    let mut cmap_reader = wire::Reader::new(&cmap_buf);
+    let cmap = Cmap::decode(&mut cmap_reader)?;
+
+    println!("cmap version: {}", cmap.version);
+    println!("cmap records: {}", cmap.records.len());
+
+    for record in &cmap.records {
+        let format = read_subtable_format(&cmap_buf, record)?;
+
+        println!(
+            "cmap platform={:?} platform_id={} encoding_id={} offset={} format={} unicode_candidate={}",
+            record.platform(),
+            record.platform_id,
+            record.encoding_id,
+            record.subtable_offset,
+            format,
+            record.is_unicode_candidate(),
+        );
+    }
+
+    if let Some(record) = cmap.find_best_unicode_record() {
+        let format = read_subtable_format(&cmap_buf, record)?;
+
+        println!(
+            "best cmap: platform={:?} encoding_id={} format={}",
+            record.platform(),
+            record.encoding_id,
+            format,
+        );
+
+        if format == 12 {
+            let mut reader = wire::Reader::at(&cmap_buf, record.subtable_offset as usize);
+            let cmap12 = CmapFormat12::decode(&mut reader)?;
+
+            let codepoint = 'あ' as u32;
+
+            if let Some(glyph_id) = cmap12.glyph_id_for_char(codepoint) {
+                println!("U+{:04X} -> glyph_id={}", codepoint, glyph_id);
+            } else {
+                println!("U+{:04X} not found in cmap format 12", codepoint);
+            }
+        }
+    }
+
     Ok(())
 }
