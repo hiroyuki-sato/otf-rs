@@ -26,3 +26,51 @@ impl Version16Dot16 {
         }
     }
 }
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    //-----------------------------------------------------
+    // Version16Dot16 tests
+    //-----------------------------------------------------
+    #[test]
+    fn version16dot16_decode_basic() {
+        let raw = 0x0001_0000; // 1.0
+
+        let v = Version16Dot16::decode(raw);
+
+        assert_eq!(v.major, 1);
+        assert_eq!(v.minor, 0);
+    }
+
+    #[test]
+    fn version16dot16_decode_non_zero_minor() {
+        let raw = 0x0002_0033; // 2.51
+
+        let v = Version16Dot16::decode(raw);
+
+        assert_eq!(v.major, 2);
+        assert_eq!(v.minor, 0x0033);
+    }
+
+    #[test]
+    fn version16dot16_decode_max_values() {
+        let raw = 0xFFFF_FFFF;
+
+        let v = Version16Dot16::decode(raw);
+
+        assert_eq!(v.major, 0xFFFF);
+        assert_eq!(v.minor, 0xFFFF);
+    }
+
+    #[test]
+    fn version16dot16_decode_zero() {
+        let raw = 0x0000_0000;
+
+        let v = Version16Dot16::decode(raw);
+
+        assert_eq!(v.major, 0);
+        assert_eq!(v.minor, 0);
+    }
+}
