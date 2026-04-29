@@ -1,3 +1,3 @@
 pub mod open_type;
 
-pub(crate) mod wire;
+pub mod wire;
