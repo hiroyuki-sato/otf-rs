@@ -83,6 +83,20 @@ impl<'a> Reader<'a> {
     pub fn buf(&self) -> &'a [u8] {
         self.buf
     }
+
+    //-----------------------------------------------------
+    // vec reader
+    //-----------------------------------------------------
+
+    pub fn read_u16_be_vec(&mut self, count: usize) -> Result<Vec<u16>, Error> {
+        let mut values = Vec::with_capacity(count);
+
+        for _ in 0..count {
+            values.push(self.read_u16_be()?);
+        }
+
+        Ok(values)
+    }
 }
 
 #[cfg(test)]

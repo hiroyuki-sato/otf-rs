@@ -5,6 +5,7 @@ use otf_rs::open_type::cmap::{Cmap, CmapFormat12, read_subtable_format};
 use otf_rs::open_type::error::OpenTypeError;
 use otf_rs::open_type::font_source::FileSource;
 use otf_rs::open_type::font_source::FontSource;
+use otf_rs::open_type::glyf::{Glyf, GlyphDescription, SimpleGlyphDescription};
 use otf_rs::open_type::head::Head;
 use otf_rs::open_type::header::Header;
 use otf_rs::open_type::loca::Loca;
@@ -97,7 +98,7 @@ fn main() -> Result<(), OpenTypeError> {
             let mut reader = wire::Reader::at(&cmap_buf, record.subtable_offset as usize);
             let cmap12 = CmapFormat12::decode(&mut reader)?;
 
-            let codepoint = 'あ' as u32;
+            let codepoint = 'ぷ' as u32;
 
             glyph_id = cmap12.glyph_id_for_char(codepoint);
 
@@ -165,13 +166,65 @@ fn main() -> Result<(), OpenTypeError> {
     let mut loca_reader = wire::Reader::new(&loca_buf);
     let loca = Loca::decode(&mut loca_reader, maxp.num_glyphs, head.index_to_loc_format)?;
 
-    match glyph_id {
-        Some(id) => {
-            println!("loca gryph_length: {}", loca.glyph_length(id as usize));
-            println!("loca gryph_offset: {}", loca.glyph_offset(id as usize));
+    let glyph_id = glyph_id.ok_or(OpenTypeError::InvalidFormat)?;
+    let glyph_offset = loca.glyph_offset(glyph_id as usize);
+    let glyph_length = loca.glyph_length(glyph_id as usize);
+    println!("loca glyph_length: {}", glyph_length);
+    println!("loca glyph_offset: {}", glyph_offset);
+
+    //--------------------------------------------
+    // glyf table
+    //--------------------------------------------
+    let glyf_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"glyf")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let glyph_absolute_offset = glyf_table.offset as u64 + glyph_offset as u64;
+
+    let mut glyph_buf = vec![0u8; glyph_length as usize];
+    source.read_at(glyph_absolute_offset, &mut glyph_buf)?;
+    let mut glyph_reader = wire::Reader::new(&glyph_buf);
+    let glyf = Glyf::decode(&mut glyph_reader)?;
+    println!("glyph_id: {}", glyph_id);
+    println!("glyf number_of_contours: {}", glyf.number_of_contours);
+    println!("glyf x_min: {}", glyf.x_min);
+    println!("glyf y_min: {}", glyf.y_min);
+    println!("glyf x_max: {}", glyf.x_max);
+    println!("glyf y_max: {}", glyf.y_max);
+
+    match &glyf.desc {
+        GlyphDescription::Simple(simple) => dump_svg(simple),
+    }
+    Ok(())
+}
+
+pub fn dump_svg(simple: &SimpleGlyphDescription) {
+    println!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -2000 2000 2000">"#);
+
+    let mut contour_start = 0usize;
+
+    for end in &simple.end_pts_of_contours {
+        let contour_end = usize::from(*end);
+
+        print!("<path d=\"");
+
+        for i in contour_start..=contour_end {
+            let x = simple.x[i];
+            let y = -simple.y[i]; // flip Y for SVG
+
+            if i == contour_start {
+                print!("M {} {}", x, y);
+            } else {
+                print!(" L {} {}", x, y);
+            }
         }
-        None => println!("glyph_id not set"),
+
+        println!(" Z\" fill=\"none\" stroke=\"black\"/>");
+
+        contour_start = contour_end + 1;
     }
 
-    Ok(())
+    println!("</svg>");
 }
