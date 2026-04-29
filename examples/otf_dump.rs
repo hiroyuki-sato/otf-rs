@@ -7,6 +7,8 @@ use otf_rs::open_type::font_source::FileSource;
 use otf_rs::open_type::font_source::FontSource;
 use otf_rs::open_type::head::Head;
 use otf_rs::open_type::header::Header;
+use otf_rs::open_type::loca::Loca;
+use otf_rs::open_type::maxp::Maxp;
 use otf_rs::wire;
 
 fn main() -> Result<(), OpenTypeError> {
@@ -80,6 +82,7 @@ fn main() -> Result<(), OpenTypeError> {
         );
     }
 
+    let mut glyph_id: Option<u32> = None;
     if let Some(record) = cmap.find_best_unicode_record() {
         let format = read_subtable_format(&cmap_buf, record)?;
 
@@ -96,10 +99,11 @@ fn main() -> Result<(), OpenTypeError> {
 
             let codepoint = 'あ' as u32;
 
-            if let Some(glyph_id) = cmap12.glyph_id_for_char(codepoint) {
-                println!("U+{:04X} -> glyph_id={}", codepoint, glyph_id);
-            } else {
-                println!("U+{:04X} not found in cmap format 12", codepoint);
+            glyph_id = cmap12.glyph_id_for_char(codepoint);
+
+            match glyph_id {
+                Some(id) => println!("U+{:04X} -> glyph_id={}", codepoint, id),
+                None => println!("U+{:04X} not found in cmap format 12", codepoint),
             }
         }
     }
@@ -126,6 +130,48 @@ fn main() -> Result<(), OpenTypeError> {
     println!("head x_max: {}", head.x_max);
     println!("head y_max: {}", head.y_max);
     println!("head index_to_loc_format: {}", head.index_to_loc_format);
+
+    //--------------------------------------------
+    // maxp table
+    //--------------------------------------------
+    let maxp_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"maxp")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut maxp_buf = vec![0u8; maxp_table.length as usize];
+    source.read_at(maxp_table.offset as u64, &mut maxp_buf)?;
+
+    let mut maxp_reader = wire::Reader::new(&maxp_buf);
+    let maxp = Maxp::decode(&mut maxp_reader)?;
+
+    println!("maxp major ver: {}", maxp.version.major);
+    println!("maxp mnior ver: {}", maxp.version.minor);
+    println!("maxp num_glyphs: {}", maxp.num_glyphs);
+
+    //--------------------------------------------
+    // loca table
+    //--------------------------------------------
+    let loca_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"loca")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut loca_buf = vec![0u8; loca_table.length as usize];
+    source.read_at(loca_table.offset as u64, &mut loca_buf)?;
+
+    let mut loca_reader = wire::Reader::new(&loca_buf);
+    let loca = Loca::decode(&mut loca_reader, maxp.num_glyphs, head.index_to_loc_format)?;
+
+    match glyph_id {
+        Some(id) => {
+            println!("loca gryph_length: {}", loca.glyph_length(id as usize));
+            println!("loca gryph_offset: {}", loca.glyph_offset(id as usize));
+        }
+        None => println!("glyph_id not set"),
+    }
 
     Ok(())
 }
