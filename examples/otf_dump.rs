@@ -8,8 +8,11 @@ use otf_rs::open_type::font_source::FontSource;
 use otf_rs::open_type::glyf::{Glyf, GlyphDescription, SimpleGlyphDescription};
 use otf_rs::open_type::head::Head;
 use otf_rs::open_type::header::Header;
+use otf_rs::open_type::hhea::Hhea;
+use otf_rs::open_type::hmtx::Hmtx;
 use otf_rs::open_type::loca::Loca;
 use otf_rs::open_type::maxp::Maxp;
+use otf_rs::open_type::name::Name;
 use otf_rs::wire;
 
 fn main() -> Result<(), OpenTypeError> {
@@ -108,6 +111,23 @@ fn main() -> Result<(), OpenTypeError> {
             }
         }
     }
+    //--------------------------------------------
+    // name table
+    //--------------------------------------------
+    let name_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"name")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut name_buf = vec![0u8; name_table.length as usize];
+    source.read_at(name_table.offset as u64, &mut name_buf)?;
+
+    let mut name_reader = wire::Reader::new(&name_buf);
+    let name = Name::decode(&mut name_reader)?;
+
+    println!("name version: 0x{:08X}", name.version);
+    println!("name count: {}", name.count);
 
     //--------------------------------------------
     // head table
@@ -150,6 +170,41 @@ fn main() -> Result<(), OpenTypeError> {
     println!("maxp major ver: {}", maxp.version.major);
     println!("maxp mnior ver: {}", maxp.version.minor);
     println!("maxp num_glyphs: {}", maxp.num_glyphs);
+
+    //--------------------------------------------
+    // hhea table
+    //--------------------------------------------
+    let hhea_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"hhea")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut hhea_buf = vec![0u8; hhea_table.length as usize];
+    source.read_at(hhea_table.offset as u64, &mut hhea_buf)?;
+
+    let mut hhea_reader = wire::Reader::new(&hhea_buf);
+    let hhea = Hhea::decode(&mut hhea_reader)?;
+
+    println!("hhea major version: {}", hhea.major_version);
+    println!("hhea minor version: {}", hhea.minor_version);
+
+    //--------------------------------------------
+    // hmtx table
+    //--------------------------------------------
+    let hmtx_table = header
+        .tables
+        .iter()
+        .find(|table| table.tag == *b"hmtx")
+        .ok_or(OpenTypeError::InvalidFormat)?;
+
+    let mut hmtx_buf = vec![0u8; hmtx_table.length as usize];
+    source.read_at(hmtx_table.offset as u64, &mut hmtx_buf)?;
+
+    let mut hmtx_reader = wire::Reader::new(&hmtx_buf);
+    let hmtx = Hmtx::decode(&mut hmtx_reader, maxp.num_glyphs, hhea.number_of_h_metrics)?;
+
+    println!("hmtx h_metrics length: {}", hmtx.h_metrics.len());
 
     //--------------------------------------------
     // loca table
